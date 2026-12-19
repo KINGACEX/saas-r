@@ -236,6 +236,10 @@ class TeamClass extends mongoose.Model {
       'teamLeaderId isSubscriptionActive stripeSubscription',
     );
 
+    if (!team) {
+      throw new Error('Team not found');
+    }
+
     if (team.teamLeaderId !== teamLeaderId) {
       throw new Error('You do not have permission to subscribe Team.');
     }
@@ -261,18 +265,26 @@ class TeamClass extends mongoose.Model {
   }
 
   public static async cancelSubscriptionAfterFailedPayment({ subscriptionId }) {
-    const team: any = await this.find({ 'stripeSubscription.id': subscriptionId })
+    const team: any = await this.findOne({ 'stripeSubscription.id': subscriptionId })
       .select('teamLeaderId isSubscriptionActive stripeSubscription isPaymentFailed')
       .setOptions({ lean: true });
+
+    if (!team) {
+      throw new Error('Team not found for subscription');
+    }
+
     if (!team.isSubscriptionActive) {
-      throw new Error('Team is already unsubscribed.');
+      throw new Error('Team is already unsubscribed');
     }
+
     if (team.isPaymentFailed) {
-      throw new Error('Team is already unsubscribed after failed payment.');
+      throw new Error('Team is already unsubscribed after failed payment');
     }
+
     const cancelledSubscriptionObj = await cancelSubscription({
       subscriptionId,
     });
+
     return this.findByIdAndUpdate(
       team._id,
       {
