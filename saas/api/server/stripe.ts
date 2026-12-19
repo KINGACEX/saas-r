@@ -47,8 +47,6 @@ function createSession({
     metadata: { userId, teamId },
   };
 
-  console.log(process.env.STRIPE_TEST_SECRETKEY, process.env.STRIPE_TEST_PRICEID);
-
   if (mode === 'subscription') {
     params.line_items = [
       {
@@ -115,17 +113,19 @@ function stripeWebhookAndCheckoutCallback({ server }: { server: express.Applicat
 
         logger.debug(`${event.id}, ${event.type}`);
 
-        // invoice.payment_failed
-        // data.object is an invoice
-        // Occurs whenever an invoice payment attempt fails, due either to a declined payment or to the lack of a stored payment method.
-
         if (event.type === 'invoice.payment_failed') {
-          const { subscription } = event.data.object;
-          logger.debug(JSON.stringify(subscription));
+          const invoice = event.data.object as Stripe.Invoice;
+          const subscription = invoice.subscription;
+          const subscriptionId =
+            typeof subscription === 'string' ? subscription : subscription?.id;
 
-          await Team.cancelSubscriptionAfterFailedPayment({
-            subscriptionId: JSON.stringify(subscription),
-          });
+          if (subscriptionId) {
+            await Team.cancelSubscriptionAfterFailedPayment({ subscriptionId });
+          } else {
+            logger.warn('Payment-failed invoice did not contain a subscription ID', {
+              eventId: event.id,
+            });
+          }
         }
 
         res.sendStatus(200);
